@@ -4,8 +4,8 @@ import { showCarPopup } from './popup.js';
 // 필요한 데이터를 한꺼번에 요청 (하나씩 기다리면 화면이 늦게 채워짐)
 const pre = (u) => { const p = api(u); p.catch(() => {}); return p; };
 const P_NOTICE = pre('/api/posts?board=notice'), P_EVENTS = pre('/api/events'), P_REVIEWS = pre('/api/reviews?size=3'), P_CFG = pre('/api/community/config');
-showCarPopup(isAdVisit()); // 첫 화면 팝업: 보유 차량 소개 (광고 방문은 숨김)
 const site = await initLayout();
+showCarPopup(isAdVisit(), site && site.promo); // 첫 화면 팝업: 특가 기간이면 특가, 아니면 보유 차량 소개 (광고 방문은 숨김)
 
 // 배너
 if (site && site.banners && site.banners.length) {

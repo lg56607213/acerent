@@ -1,6 +1,9 @@
 // 메인 첫 화면 팝업: 보유 차량 소개 (전 차량 신형급 기아 차량)
+//   관리자 '기간 한정 특가'가 켜져 있으면 특가 팝업이 대신 뜨고, 특가를 끄거나 기간이 끝나면 보유 차량 팝업으로 자동 복귀
 //   '오늘 하루 보지 않기' 를 누르면 그날(한국시간)은 다시 안 뜸 — 브라우저에만 기록
 //   차종 · 문구를 바꾸려면 아래 CARS · 문구를 고치면 됨
+
+import { won, esc, classImage } from './common.js';
 
 const CARS = [
   { name: '레이', cls: '경차', img: '/assets/models/ray.png' },
@@ -13,7 +16,7 @@ const CARS = [
   { name: '카니발', cls: '승합 9인승', img: '/assets/models/carnival.png' },
 ];
 
-const KEY = 'ace_popup_hide';
+const KEY = 'ace_popup_hide', KEY_PROMO = 'ace_popup_hide_promo';
 const today = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 const CSS = `
@@ -41,6 +44,10 @@ const CSS = `
 .pp-foot { display: flex; border-top: 1px solid var(--line, #ddd); }
 .pp-foot button { flex: 1; height: 46px; border: 0; background: #f5f5f5; font-size: 14px; cursor: pointer; color: #444; }
 .pp-foot button + button { border-left: 1px solid var(--line, #ddd); background: #fff; color: #111; font-weight: 700; }
+.pp-promo .pp-head h2 { font-size: 30px; }
+.pp-promo .pp-car s { font-size: 12px; color: #888; }
+.pp-promo .pp-car b { font-size: 17px; color: #C8102E; }
+.pp-note { margin: 0; padding: 0 16px 14px; font-size: 12px; line-height: 1.6; color: #666; }
 @media (max-width: 480px) {
   .pp-head { padding: 22px 18px 18px; }
   .pp-head h2 { font-size: 21px; }
@@ -48,11 +55,34 @@ const CSS = `
   .pp-car strong { font-size: 12px; }
   .pp-car span { font-size: 10px; }
   .pp-points strong { font-size: 15px; }
+  .pp-promo .pp-head h2 { font-size: 25px; }
+  .pp-promo .pp-cars { grid-template-columns: repeat(2, 1fr); }
+  .pp-promo .pp-car img { aspect-ratio: 2 / 1; }
+  .pp-promo .pp-car strong { font-size: 14px; }
+  .pp-promo .pp-car b { font-size: 18px; }
 }`;
 
-export function showCarPopup(skip = false) {
+const md = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
+function promoHtml(p) {
+  const go = `/short?loc=1&from=${p.goFrom}&to=${p.goTo}`;
+  return `<div class="pp pp-promo" role="dialog" aria-modal="true" aria-labelledby="ppTitle">
+<div class="pp-head">
+<span class="pp-tag">${md(p.from)} ~ ${md(p.to)} 대여 시작</span>
+<h2 id="ppTitle">${esc(p.name)} <em>${p.rate}% 할인</em><br>${p.minDays}일 이상 빌리면 더 싸게</h2>
+<p>${p.cars.map((c) => esc(c.name)).join(' · ')}</p>
+<button type="button" class="pp-x" aria-label="닫기" data-pp-close>×</button>
+</div>
+<div class="pp-cars">${p.cars.map((c) => `<a class="pp-car" href="${go}"><img src="${esc(c.image || classImage(c.class))}" alt="기아 ${esc(c.name)}"><strong>${esc(c.name)}</strong><span>${esc([c.class, c.fuel].filter(Boolean).join(' · '))}</span><span>${p.minDays}일 <s>${won(c.list)}원</s></span><b>${won(c.rent)}원</b></a>`).join('')}</div>
+<p class="pp-note">${p.minDays}~${p.maxDays}일 대여 시 적용됩니다.${p.exFrom ? ` ${md(p.exFrom)}~${md(p.exTo)}이 포함된 일정은 제외됩니다.` : ''}</p>
+<div class="pp-cta"><a href="${go}">${esc(p.name)} 차량 보기</a></div>
+<div class="pp-foot"><button type="button" data-pp-today>오늘 하루 보지 않기</button><button type="button" data-pp-close>닫기</button></div>
+</div>`;
+}
+
+export function showCarPopup(skip = false, promo = null) {
   if (skip) return; // 광고로 들어온 방문은 팝업 없이 바로 본문 (이탈 방지)
-  try { if (localStorage.getItem(KEY) === today()) return; } catch {}
+  const key = promo ? KEY_PROMO : KEY;
+  try { if (localStorage.getItem(key) === today()) return; } catch {}
   if (document.getElementById('ppWrap')) return;
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -60,7 +90,7 @@ export function showCarPopup(skip = false) {
   const w = document.createElement('div');
   w.id = 'ppWrap';
   w.className = 'pp-wrap';
-  w.innerHTML = `<div class="pp" role="dialog" aria-modal="true" aria-labelledby="ppTitle">
+  w.innerHTML = promo ? promoHtml(promo) : `<div class="pp" role="dialog" aria-modal="true" aria-labelledby="ppTitle">
 <div class="pp-head">
 <span class="pp-tag">에이스렌터카 보유 차량</span>
 <h2 id="ppTitle">전 차량 <em>신형급</em><br>기아 차량으로 모십니다</h2>
@@ -82,7 +112,7 @@ export function showCarPopup(skip = false) {
   document.addEventListener('keydown', onKey);
   w.addEventListener('click', (e) => {
     if (e.target === w || e.target.closest('[data-pp-close]')) close();
-    if (e.target.closest('[data-pp-today]')) { try { localStorage.setItem(KEY, today()); } catch {} close(); }
+    if (e.target.closest('[data-pp-today]')) { try { localStorage.setItem(key, today()); } catch {} close(); }
   });
   w.querySelector('[data-pp-close]').focus();
 }

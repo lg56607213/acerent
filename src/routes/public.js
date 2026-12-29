@@ -1,7 +1,7 @@
 // 고객용 API
 import {
   HttpError, bad, json, readJson, cleanText, cleanPhone, isLocalDateTime, rentalPeriod, nextNo, int,
-  getSettings, upsertCustomer, recordConsent, maskName, won, randomHex, shortRent, shortQuote, parsePromo, promoHint, periodText, insNameFor, fixedPlan, parseRateTable,
+  getSettings, upsertCustomer, recordConsent, maskName, won, randomHex, shortRent, shortQuote, parsePromo, promoFor, promoHint, periodText, insNameFor, fixedPlan, parseRateTable,
 } from '../lib/util.js';
 import { availableByModel, pushHold } from '../lib/erp.js';
 import { notifyAdmins, buildMailHtml } from '../lib/mail.js';
@@ -48,15 +48,36 @@ async function loadPeaks(db) {
 const loadPromo = async (db) => parsePromo((await getSettings(db)).short_promo);
 const todayKst = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
+// 메인 팝업용 특가 정보: 대상 차종의 최소 일수(예: 7일) 원래 가격 · 특가, 바로 조회할 날짜. 특가가 없거나 끝났으면 null → 기존 팝업
+async function promoInfo(env, s) {
+  const p = parsePromo(s.short_promo);
+  if (!p || !p.on || !p.valid) return null;
+  const add = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+  const next = add(todayKst(), 1);
+  let d = next > p.from ? next : p.from;
+  const fits = (x) => promoFor(p, { id: p.models[0] }, x, add(x, p.minDays), p.minDays);
+  while (d <= p.to && !fits(d)) d = add(d, 1);
+  if (d > p.to) return null;
+  const from = d + 'T10:00', to = add(d, p.minDays) + 'T10:00';
+  const { results } = await env.DB.prepare('SELECT * FROM short_models WHERE active = 1 ORDER BY sort, id').all();
+  const cars = results.filter((m) => p.models.includes(m.id)).map((m) => {
+    const q = shortQuote(m, from, to, [], 0, p);
+    return { name: m.name, class: m.class, fuel: m.fuel, image: img(m.image_key), list: q.listRent, rent: q.rent };
+  });
+  if (!cars.length) return null;
+  return { name: p.name, rate: p.rate, from: p.from, to: p.to, minDays: p.minDays, maxDays: p.maxDays, exFrom: p.exFrom, exTo: p.exTo, goFrom: from, goTo: to, cars };
+}
+
 export function registerPublic(r) {
   // 사이트 공통 정보: 연락처, 배너, 예약 장소, 보험
   r.get('/api/site', async ({ env }) => {
     const s = await getSettings(env.DB);
-    const [banners, locations, insurance] = await Promise.all([
+    const [banners, locations, insurance, promo] = await Promise.all([
       env.DB.prepare('SELECT id, image_key, text, sub_text, link FROM banners WHERE visible = 1 ORDER BY sort, id').all(),
       // 배회차비(fee)는 고객에게 보이지 않게 내려주지 않음 — 대여료에 포함해서 계산
       env.DB.prepare('SELECT id, name, type, hours, can_pickup, can_return FROM locations WHERE active = 1 ORDER BY sort, id').all(),
       env.DB.prepare('SELECT id, name, per_day, flat_fee FROM insurance_options WHERE active = 1 ORDER BY sort, id').all(),
+      promoInfo(env, s).catch((e) => { console.error('특가 정보 실패', e); return null; }),
     ]);
     return json({
       phone: s.site_phone,
@@ -68,6 +89,7 @@ export function registerPublic(r) {
       driverNote: s.short_min_age_note,
       // 단기 온라인 예약 최소 대여일 (2026-12-22 사장님: 하루짜리는 도움이 안 돼 취소 → 2일 이상만 온라인 접수, 짧은 대여는 전화)
       shortMinDays: minDaysOf(s),
+      promo,
       banners: banners.results.map((b) => ({ ...b, image: img(b.image_key) })),
       locations: locations.results,
       insurance: insurance.results,
