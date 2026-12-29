@@ -1,7 +1,7 @@
 // 고객용 API
 import {
   HttpError, bad, json, readJson, cleanText, cleanPhone, isLocalDateTime, rentalPeriod, nextNo, int,
-  getSettings, upsertCustomer, recordConsent, maskName, won, randomHex, shortRent, shortQuote, periodText, insNameFor, fixedPlan, parseRateTable,
+  getSettings, upsertCustomer, recordConsent, maskName, won, randomHex, shortRent, shortQuote, parsePromo, promoHint, periodText, insNameFor, fixedPlan, parseRateTable,
 } from '../lib/util.js';
 import { availableByModel, pushHold } from '../lib/erp.js';
 import { notifyAdmins, buildMailHtml } from '../lib/mail.js';
@@ -44,6 +44,10 @@ async function loadPeaks(db) {
   return results;
 }
 
+// 기간 한정 특가 (겨울 특가 등)
+const loadPromo = async (db) => parsePromo((await getSettings(db)).short_promo);
+const todayKst = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+
 export function registerPublic(r) {
   // 사이트 공통 정보: 연락처, 배너, 예약 장소, 보험
   r.get('/api/site', async ({ env }) => {
@@ -85,10 +89,11 @@ export function registerPublic(r) {
     if (!period) throw bad('반납 일시는 대여 일시보다 뒤여야 합니다.');
     const { days, hours } = period;
     await checkMinDays(env, days);
-    const [{ counts }, peaks, loc] = await Promise.all([
+    const [{ counts }, peaks, loc, promo] = await Promise.all([
       availableSafe(env, { from, to, locationId }),
       loadPeaks(env.DB),
       locationId ? env.DB.prepare('SELECT fee FROM locations WHERE id = ? AND active = 1').bind(locationId).first() : null,
+      loadPromo(env.DB),
     ]);
     // 배회차비: 고객 화면에는 따로 보이지 않고 대여료에 포함
     const fee = (loc && loc.fee) || 0;
@@ -98,11 +103,12 @@ export function registerPublic(r) {
     for (const m of results) {
       const n = counts.get(m.id) || 0;
       if (n > 0) {
-        const sr = shortQuote(m, from, to, peaks, fee);
+        const sr = shortQuote(m, from, to, peaks, fee, promo);
         models.push({
           id: m.id, maker: m.maker, name: m.name, class: m.class, fuel: m.fuel, seats: m.seats,
           features: m.features, rent: sr.shownRent, rentLabel: sr.shownLabel, image: img(m.image_key),
           weekendFee: m.weekend_fee || 0,
+          listRent: sr.listRent || 0, promoName: sr.promoName || '', promoRate: sr.promoRate || 0, promoHint: promoHint(promo, m, todayKst()),
           insLimit: m.self_ins_limit || 0,
           fixed: sr.fixed, planName: sr.planName, kmLimit: sr.kmLimit, overKmFee: sr.overKmFee, kmText: sr.kmText,
           tiers: [m.day_rate, m.rate_3_4 || m.day_rate, m.rate_5_6 || m.rate_3_4 || m.day_rate, m.rate_7 || m.rate_5_6 || m.rate_3_4 || m.day_rate],
@@ -130,11 +136,12 @@ export function registerPublic(r) {
     const span = Date.parse(to + ':00Z') - Date.parse(from + ':00Z');
     if (!(span > 0)) throw bad('반납 일시는 대여 일시보다 뒤여야 합니다.');
     const shift = (v, d) => new Date(Date.parse(v + ':00Z') + d * 86400000).toISOString().slice(0, 16);
-    const [{ counts: now }, peaks, loc, { results }] = await Promise.all([
+    const [{ counts: now }, peaks, loc, { results }, promo] = await Promise.all([
       availableSafe(env, { from, to, locationId }),
       loadPeaks(env.DB),
       locationId ? env.DB.prepare('SELECT fee FROM locations WHERE id = ? AND active = 1').bind(locationId).first() : null,
       env.DB.prepare('SELECT * FROM short_models WHERE active = 1 ORDER BY sort, id').all(),
+      loadPromo(env.DB),
     ]);
     const fee = (loc && loc.fee) || 0;
     const want = results.filter((m) => !(now.get(m.id) > 0));
@@ -158,7 +165,7 @@ export function registerPublic(r) {
       .filter((m) => found.has(m.id))
       .map((m) => {
         const f2 = shift(from, found.get(m.id)), t2 = shift(to, found.get(m.id));
-        const sr = shortQuote(m, f2, t2, peaks, fee);
+        const sr = shortQuote(m, f2, t2, peaks, fee, promo);
         return {
           id: m.id, maker: m.maker, name: m.name, class: m.class, fuel: m.fuel, seats: m.seats, image: img(m.image_key),
           from: f2, to: t2, rent: sr.shownRent, rentLabel: sr.shownLabel, fixed: sr.fixed, planName: sr.planName, kmText: sr.kmText,
@@ -205,7 +212,7 @@ export function registerPublic(r) {
       : null;
     // 실제로 제공하는 부가 옵션만 받는다 (카시트는 보유하지 않아 제외)
     const options = Array.isArray(b.options) ? b.options.map((o) => cleanText(o, 30)).filter((o) => SHORT_OPTIONS.includes(o)) : [];
-    const sr = shortQuote(model, from, to, await loadPeaks(env.DB));
+    const sr = shortQuote(model, from, to, await loadPeaks(env.DB), 0, await loadPromo(env.DB));
     const rate = sr.dayRate, rent = sr.rent;
     // 자차: 1일 요금 × 일수 + 정액(건당 한 번)
     const insAmt = ins ? ins.per_day * days + (ins.flat_fee || 0) : 0;

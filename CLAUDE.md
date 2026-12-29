@@ -6,6 +6,7 @@
 - 금액은 원 단위 정수. 대여 일시는 'YYYY-MM-DDTHH:MM' 한국시간 문자열. DB created_at 은 UTC(datetime('now')).
 - 요금은 항상 서버에서 다시 계산한다(화면 값 믿지 않음).
 - 2026-12-21 rentcarerp 연동 끊음(ERP_API_BASE 비움): 단기 차종은 '사용'이면 날짜와 상관없이 항상 예약 접수, 잔여 대수 계산 · 표시 없음 (src/lib/erp.js availableByModel). 배차는 관리자가 확인.
+- 단기 기간 한정 특가: settings.short_promo(JSON) → util.parsePromo/promoFor, shortQuote 마지막 인자. 대여 시작일 · 일수 · 차종 · 제외 기간 조건, 할인 후 천원 아래 버림. 관리자 단기 차종 · 요금 맨 위에서 켜고 끔.
 - DB 구조 변경은 `migrations/000N_*.sql` 새 파일로 추가(기존 파일 수정 금지).
 - 로컬: `npx wrangler d1 migrations apply acerentcar-db --local && npx wrangler dev`
 - rentcarerp 연동 명세: docs/rentcarerp-api.md

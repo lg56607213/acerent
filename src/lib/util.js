@@ -135,7 +135,49 @@ function monthCap(model, days) {
   };
 }
 
-export function shortQuote(model, pickupAt, returnAt, peaks, hiddenFee = 0) {
+// 기간 한정 특가 (settings.short_promo JSON, 관리자 '단기 차종 · 요금'에서 관리)
+//   { on, name, from, to(대여 시작일 범위), minDays, maxDays, rate(%), models: [차종 id], exFrom, exTo(하루라도 겹치면 제외) }
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+export function parsePromo(raw) {
+  let p;
+  try { p = typeof raw === 'string' ? JSON.parse(raw || 'null') : raw; } catch { return null; }
+  if (!p || typeof p !== 'object') return null;
+  const n = (v) => parseInt(v, 10) || 0;
+  const o = {
+    on: !!p.on, name: String(p.name || '').trim().slice(0, 20) || '특가', from: isDate(p.from) ? p.from : '', to: isDate(p.to) ? p.to : '',
+    minDays: Math.max(1, n(p.minDays)), maxDays: Math.min(60, n(p.maxDays)), rate: n(p.rate),
+    models: (Array.isArray(p.models) ? p.models : []).map(n).filter((x) => x > 0),
+    exFrom: isDate(p.exFrom) ? p.exFrom : '', exTo: isDate(p.exTo) ? p.exTo : '',
+  };
+  o.valid = !!(o.from && o.to && o.from <= o.to && o.maxDays >= o.minDays && o.rate >= 1 && o.rate <= 50 && o.models.length && !!o.exFrom === !!o.exTo && o.exFrom <= o.exTo);
+  return o;
+}
+export function promoFor(promo, model, pickupAt, returnAt, days) {
+  if (!promo || !promo.on || !promo.valid || !promo.models.includes(model.id)) return null;
+  const s = pickupAt.slice(0, 10), e = returnAt.slice(0, 10);
+  if (s < promo.from || s > promo.to || days < promo.minDays || days > promo.maxDays) return null;
+  if (promo.exFrom && s <= promo.exTo && e >= promo.exFrom) return null;
+  return promo;
+}
+// 차량 카드 안내 문구: 특가 기간이 끝나지 않은 대상 차종만
+export function promoHint(promo, model, today) {
+  if (!promo || !promo.on || !promo.valid || !promo.models.includes(model.id) || today > promo.to) return '';
+  const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  return `${promo.name} · ${md(promo.from)}~${md(promo.to)} 출발, ${promo.minDays}~${promo.maxDays}일 대여 ${promo.rate}% 할인${promo.exFrom ? ` (${md(promo.exFrom)}~${md(promo.exTo)} 포함 일정 제외)` : ''}`;
+}
+
+export function shortQuote(model, pickupAt, returnAt, peaks, hiddenFee = 0, promo = null) {
+  const q = basicQuote(model, pickupAt, returnAt, peaks, hiddenFee);
+  const p = q && promoFor(promo, model, pickupAt, returnAt, q.days);
+  if (!p) return q;
+  // 대여료(배회차비 제외)에서 할인, 할인 후 금액은 천원 아래 버림
+  const rent = Math.floor((q.rent * (100 - p.rate)) / 100 / 1000) * 1000;
+  const off = q.rent - rent;
+  const tag = ` · ${p.name} ${p.rate}% −${won(off)}`;
+  return { ...q, rent, shownRent: q.shownRent - off, dayRate: Math.round(rent / q.days), label: q.label + tag, shownLabel: q.shownLabel + tag, promoName: p.name, promoRate: p.rate, listRent: q.shownRent };
+}
+
+function basicQuote(model, pickupAt, returnAt, peaks, hiddenFee) {
   const period = rentalPeriod(pickupAt, returnAt);
   if (!period) return null;
   const normal = quoteWith(model, pickupAt, returnAt, peaks, hiddenFee, period, fixedPlan(model, period.days));

@@ -862,7 +862,21 @@ ${rowNote ? `<p class="hint" style="margin:0;padding:10px 16px">${esc(rowNote)}<
 PAGES.short = async () => {
   const s = await api('/api/admin/settings');
   main.innerHTML = `<div class="a-title"><div><h1>단기 차종 · 요금 · 보험</h1><p class="desc">차종별 일요금과 대표 이미지(현대 · 기아)를 관리합니다. '사용'을 켠 차종은 날짜와 상관없이 항상 예약을 받습니다 (잔여 대수 계산 없음). 예약이 들어오면 배차를 확인해 고객에게 확정 안내해 주세요.</p></div></div>
-<div id="models"></div><div id="peaks"></div><div id="ins"></div>`;
+<div id="promo"></div><div id="models"></div><div id="peaks"></div><div id="ins"></div>`;
+  // 기간 한정 특가 (settings.short_promo)
+  const { items: pmModels } = await api('/api/admin/short-models');
+  let pm = {};
+  try { pm = JSON.parse(s.short_promo || '{}') || {}; } catch { pm = {}; }
+  const pf = (k, label, type = 'text') => `<label class="field">${label}<input class="input" type="${type}" data-pm="${k}" value="${esc(pm[k] ?? '')}"></label>`;
+  $('#promo').innerHTML = `<div class="box box-pad" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px"><h2 style="font-size:16px">기간 한정 특가</h2>
+<p class="hint" style="margin:0">대여 시작일이 기간 안이고 대여 일수가 맞는 예약만 할인합니다 (천원 아래 버림). 30일 월렌트에 할인을 주지 않으려면 최대 일수를 29일 이하로 두세요. 끄면 바로 원래 가격으로 돌아갑니다 (화면 반영 최대 1분).</p>
+<label class="check"><input type="checkbox" id="pmOn" ${pm.on ? 'checked' : ''}>특가 사용</label>
+<div class="grid2">${pf('name', '특가 이름')}${pf('rate', '할인율 (%)', 'number')}${pf('from', '대여 시작일 — 부터', 'date')}${pf('to', '대여 시작일 — 까지', 'date')}${pf('minDays', '최소 대여 일수', 'number')}${pf('maxDays', '최대 대여 일수', 'number')}${pf('exFrom', '제외 기간 시작 (선택, 예: 설 연휴)', 'date')}${pf('exTo', '제외 기간 끝', 'date')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px 16px">${pmModels.filter((x) => x.active).map((x) => `<label class="check"><input type="checkbox" data-pmm="${x.id}" ${(pm.models || []).includes(x.id) ? 'checked' : ''}>${esc(x.name)}</label>`).join('')}</div>
+<div style="display:flex;justify-content:flex-end"><button class="btn btn-red btn-sm" id="pmSave">특가 저장</button></div></div>`;
+  $('#pmSave').addEventListener('click', () => run(() => api('/api/admin/settings', { method: 'PUT', body: { short_promo: JSON.stringify({
+    ...Object.fromEntries($$('[data-pm]').map((i) => [i.dataset.pm, i.value])), on: $('#pmOn').checked, models: $$('[data-pmm]').filter((i) => i.checked).map((i) => +i.dataset.pmm),
+  }) } }), '특가를 저장했습니다.'));
   await listEditor({
     target: '#models', endpoint: 'short-models', title: '단기 차종 · 대여기간별 1일 요금', desc: '기간 = 반납일 - 대여일(날짜 기준). 반납 시각이 대여 시각보다 늦으면 넘는 시간(최대 10시간)마다 1일 요금의 10%를 더합니다. 기간에 토·일요일이 있으면 주말 추가(건당 한 번), 성수기 기간이면 아래 할증률을 더합니다. 일수별 요금표를 넣은 차종은 대여 일수 칸의 총액이 그대로 대여료입니다 (예: 50000,100000,143000,… → 3일 = 143,000원). 30일을 넘으면 마지막 칸 총액 + 1일 평균 × 넘는 일수. 요금표가 비어 있으면 4구간 요금: 대여 일수 × 해당 구간 1일 요금. 단, 7일 이상은 6일까지 5~6일 요금 × 6일 + 7일째부터 7일 이상 요금 × 남은 일수 (예: 10일 = 5~6일 요금 × 6 + 7일 요금 × 4). 비워둔 구간은 앞 구간 요금 사용. 대표 이미지는 같은 차종의 모든 단기 차량에 공통으로 표시되며, 없으면 차급별 기본 그림이 나옵니다.',
     columns: [
