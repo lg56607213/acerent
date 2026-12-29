@@ -70,6 +70,9 @@ export const DEFAULT_QUOTE_CONFIG = {
 };
 
 // 사용자 화면에 내려줘도 되는 설정 (견적서 문구 · 기본 탁송료 · 시공비)
+// 만기처리: 반납형(기본) · 인수형(만기 시 잔존가치로 인수) · 선택형(만기 시 반납 또는 인수 선택). 월 렌트료 계산은 같음
+export const MATURITIES = ['반납형', '인수형', '선택형'];
+
 export const PUBLIC_CONFIG_KEYS = ['company', 'call', 'insAge', 'insNote', 'maturity', 'guide', 'del1', 'tint', 'bb'];
 
 export async function loadQuoteConfig(db) {
@@ -183,6 +186,7 @@ export function cleanInput(b) {
       term: TERMS.includes(+p?.term) ? +p.term : 36,
       km: Math.min(100000, Math.max(5000, Math.round(num(p?.km)) || 30000)),
       pre: s(p?.pre, 20), dep: s(p?.dep, 20), rv: s(p?.rv, 10), ag: s(p?.ag, 20),
+      mt: MATURITIES.includes(p?.mt) ? p.mt : '반납형',
     })),
   };
 }
@@ -218,7 +222,7 @@ export function computeQuote(input, baseCfg) {
   const type = cfg.prod.code === 'N' ? 0 : 1;
 
   const products = input.P.map((p) => {
-    const o = { on: p.on, n: p.term, km: p.km };
+    const o = { on: p.on, n: p.term, km: p.km, mt: p.mt || '반납형' };
     // AG 수수료 = 관리자 AG(고정, 비공개) + 사용자 AG(사용자가 렌트료를 맞추려고 직접 넣는 값)
     o.agAdmin = Math.max(0, amountOf(cfg.ag, price, 1.1));
     o.agUser = Math.max(0, amountOf(p.ag, price, 1.1));
@@ -278,8 +282,8 @@ export function toPublic(r) {
     vehicle,
     products: r.products.map((o) =>
       o.error
-        ? { on: o.on, n: o.n, km: o.km, error: o.error }
-        : { on: o.on, n: o.n, km: o.km, pre: o.pre, dep: o.dep, agUser: o.agUser, rv: o.rv, rvMax: o.rvMax, rvCapped: o.rvCapped, rvAmtVat: o.rvAmtVat, type: o.type, supply: o.supply, vat: o.vat, month: o.month, upfront: o.upfront, total: o.total }
+        ? { on: o.on, n: o.n, km: o.km, mt: o.mt, error: o.error }
+        : { on: o.on, n: o.n, km: o.km, mt: o.mt, pre: o.pre, dep: o.dep, agUser: o.agUser, rv: o.rv, rvMax: o.rvMax, rvCapped: o.rvCapped, rvAmtVat: o.rvAmtVat, type: o.type, supply: o.supply, vat: o.vat, month: o.month, upfront: o.upfront, total: o.total }
     ),
   };
 }

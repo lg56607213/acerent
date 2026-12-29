@@ -19,8 +19,13 @@ function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classLi
 // 납입방식: 일반상품 = 후불, 저신용자상품 = 선불 (서버 계산 결과 type 1 = 선불)
 const payTxt = (pre) => (pre ? '선불 (출고시 1회차 렌트료 및 보증금납입)' : '후불');
 
+// 만기처리: 반납형 기본 (관리자 견적 설정의 만기처리가 인수형 · 선택형이면 그 값)
+const MATURITIES = ['반납형', '인수형', '선택형'];
+const defMt = () => (MATURITIES.includes(CFG.maturity) ? CFG.maturity : '반납형');
+const MT_NOTE = '※ 만기처리 · 반납형: 만기 시 차량 반납 / 인수형: 만기 시 잔존가치 금액으로 차량 인수 / 선택형: 만기 시 반납 또는 인수 중 선택';
+
 function blankState() {
-  const P = (term, dep) => ({ on: true, term, km: 30000, pre: '0', dep, rv: '', ag: '0' });
+  const P = (term, dep) => ({ on: true, term, km: 30000, pre: '0', dep, rv: '', ag: '0', mt: defMt() });
   return {
     date: today(), v: { mk: '', cat: '', model: '', line: '', trim: '' }, opts: [],
     ext: '', int: '', extra: '0', del1: String(CFG.del1 ?? 330000), del2: '0', del3: '0',
@@ -184,6 +189,7 @@ function buildProducts() {
   $('#pt').innerHTML = `<thead><tr><th></th>${S.P.map((p, i) => `<th><label class="colhead"><input type="checkbox" data-p="${i}" data-k="on"${p.on ? ' checked' : ''}> 상품 ${i + 1}</label></th>`).join('')}</tr></thead><tbody>
 ${row('기간', (i) => sel(i, 'term', TERMS, (x) => x + '개월'))}
 ${row('약정거리 (km/년)', (i) => sel(i, 'km', KMS, (x) => won(x)))}
+${row('만기처리', (i) => `<select class="select" id="p${i}mt" data-p="${i}" data-k="mt">${MATURITIES.map((x) => `<option${(S.P[i].mt || '반납형') === x ? ' selected' : ''}>${x}</option>`).join('')}</select>`)}
 ${row('선납금 (% 또는 원)', (i) => inp(i, 'pre', '0'))}
 ${row('보증금 (% 또는 원)', (i) => inp(i, 'dep', '10%'))}
 ${row('잔가율 (%)', (i) => inp(i, 'rv', '최대'))}
@@ -298,7 +304,7 @@ function renderPaper() {
 <h3>계약정보</h3>`;
   if (!on.length) h += '<div class="guide">차량과 상품 조건을 입력하면 계약정보가 표시됩니다.</div>';
   else h += `<table class="k"><tr><th></th>${on.map(([o]) => `<th class="prod">${o.n}개월</th>`).join('')}</tr>
-<tr><th>만기처리</th>${cell(() => esc(CFG.maturity || '반납형'), 'c')}</tr>
+<tr><th>만기처리</th>${cell((o, p) => esc(p.mt || '반납형'), 'c')}</tr>
 <tr><th>정비상품</th>${cell(() => 'Self', 'c')}</tr>
 <tr><th>약정거리</th>${cell((o) => won(o.km) + 'km/년')}</tr>
 <tr><th>선납금</th>${cell((o) => won(o.pre) + '원')}</tr>
@@ -308,7 +314,7 @@ function renderPaper() {
 <tr><th>렌트료 공급가</th>${cell((o) => won(o.supply) + '원')}</tr>
 <tr><th>부가세</th>${cell((o) => won(o.vat) + '원')}</tr>
 <tr class="total"><th>월 렌트료</th>${cell((o) => won(o.month) + '원')}</tr></table>
-<div class="fine">※ 잔존가치는 차량가격(VAT 포함) 기준입니다. 선납금은 월 렌트료 할인에 반영되었습니다. 선납금/보증금 입금 계좌 : 고객별 전용 가상계좌 발급</div>`;
+<div class="fine">※ 잔존가치는 차량가격(VAT 포함) 기준입니다. 선납금은 월 렌트료 할인에 반영되었습니다. 선납금/보증금 입금 계좌 : 고객별 전용 가상계좌 발급</div>${on.some(([, p]) => (p.mt || '반납형') !== '반납형') ? `<div class="fine">${MT_NOTE}</div>` : ''}`;
   const ins = veh?.ins || {};
   const iv = (k) => esc(ins[k] || '-');
   h += `<h3>보험 담보 조건 및 면책금</h3>

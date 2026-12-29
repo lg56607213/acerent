@@ -1335,7 +1335,7 @@ ${c.products.map((p, i) => { const rv = p.code === 'N' ? c.rv : p.rv, rd = p.cod
 <div class="box box-pad" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:16px">취득 비용 · 시공비</h2>
 <div class="grid2">${f('acq', '취득세율 (%)')}${f('plate1', '보조번호판')}${f('plate2', '번호판대')}${f('stamp', '인지대')}${f('reg', '등록대행 수수료')}${f('bond', '공채 할인비용')}${f('tint', '썬팅 시공비 (VAT포함)')}${f('bb', '블랙박스 시공비 (VAT포함)')}${f('del1', '제조사 탁송료 기본값 (사용자가 바꿀 수 있음)')}</div></div>
 <div class="box box-pad" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:16px">견적서 문구 (고객 견적서에 표시)</h2>
-<div class="grid2">${f('company', '회사명')}${f('call', '사고접수 · 긴급출동 번호')}${f('maturity', '만기처리 (예: 반납형)')}${f('insNote', '보험 안내 문구 (보험 표 아래 ※ 한 줄, 비우면 표시 안 함)')}</div>
+<div class="grid2">${f('company', '회사명')}${f('call', '사고접수 · 긴급출동 번호')}${f('maturity', '만기처리 기본값 (반납형 · 인수형 · 선택형)')}${f('insNote', '보험 안내 문구 (보험 표 아래 ※ 한 줄, 비우면 표시 안 함)')}</div>
 <label class="field">안내사항<textarea class="textarea" data-c="guide" rows="3">${esc(c.guide)}</textarea></label></div>
 <div style="display:flex;justify-content:flex-end"><button class="btn btn-red btn-sm" id="qcSave2">저장</button></div>`;
 
