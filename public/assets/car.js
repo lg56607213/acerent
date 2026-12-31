@@ -1,7 +1,7 @@
 import { api, $, $$, esc, won, initLayout, setBusy, classImage, trackConversion } from './common.js';
 import { quote, rateAmount, describe } from './longcalc.js';
 import { OPTION_GROUPS, termRows } from './longopts.js';
-import { shareText, copyText } from './carlist.js';
+import { shareText, copyText, isLow } from './carlist.js';
 
 initLayout(); // 회사 정보(전화번호 등)는 기다리지 않고 따로 채움 — 본문 데이터를 바로 불러오도록
 const qs = new URLSearchParams(location.search);
@@ -147,7 +147,9 @@ if (P.maintAddFee > 0) {
 const man = (n) => (n >= 10000 && n % 10000 === 0 ? won(n / 10000) + '만원' : n ? W(n) : '없음');
 const PRODS = [...new Set(plans.map((p) => p.product || ''))];
 const planLabel = (p) => `${p.product ? p.product + ' · ' : ''}${p.term}개월 · 보증금 ${p.deposit ? man(p.deposit) : '없음'}${p.km_year ? ' · 연 ' + (p.km_year / 10000) + '만km' : ''}`;
-const curPlan = () => plans.find((p) => p.id === st.planId) || plans.find((p) => p.is_main) || plans[0];
+// 저신용자 차로 들어온 경우(&p=low) 저신용자용 상품의 가장 긴 기간을 먼저 고름
+const lowPlan = qs.get('p') === 'low' ? plans.filter((p) => isLow(p.product)).sort((a, b) => b.term - a.term)[0] : null;
+const curPlan = () => plans.find((p) => p.id === st.planId) || lowPlan || plans.find((p) => p.is_main) || plans[0];
 function drawPlans() {
   const cp = curPlan();
   // 상품이 둘 이상이면(일반상품 · 저신용자상품) 단추로 나눠 보여 줌
@@ -357,7 +359,7 @@ if (v.repair_history.length) {
 // ── 금액과 링크 복사 (카톡으로 보낼 문구) ──
 $('#shareBtn').addEventListener('click', (e) => {
   const rows = PLAN ? plans.filter((p) => p.product === curPlan().product) : USED ? U.res.rows.map((x) => ({ term: x.term, monthly: x.month, deposit: U.res.dep, km_year: U.km })) : Q.rows.map((x) => ({ term: x.term, monthly: x.monthly, deposit: Q.sel.dep, km_year: Q.sel.km }));
-  copyText(e.currentTarget, shareText(v, rows));
+  copyText(e.currentTarget, shareText(PLAN && isLow(curPlan().product) ? { ...v, from: v.kind, kind: 'low' } : v, rows));
 });
 
 // ── 신청 ──

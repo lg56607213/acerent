@@ -19,6 +19,7 @@
 .lc-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease-out; }
 .lc-photo em { position: absolute; left: 0; top: 0; padding: 5px 14px; font-style: normal; font-size: 14px; font-weight: 700; color: #fff; background: #333; border-radius: 6px 0 6px 0; }
 .lc-photo em.new { background: var(--red); }
+.lc-photo em.low { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 .lc-name { font-size: 20px; line-height: 1.4; }
 .lc-meta { color: var(--gray); }
 .lc table { width: 100%; margin: 14px 0 8px; border-collapse: collapse; border-top: 1px solid var(--ink); text-align: center; }
