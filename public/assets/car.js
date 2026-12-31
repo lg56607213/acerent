@@ -147,12 +147,12 @@ if (P.maintAddFee > 0) {
 const man = (n) => (n >= 10000 && n % 10000 === 0 ? won(n / 10000) + '만원' : n ? W(n) : '없음');
 const PRODS = [...new Set(plans.map((p) => p.product || ''))];
 const planLabel = (p) => `${p.product ? p.product + ' · ' : ''}${p.term}개월 · 보증금 ${p.deposit ? man(p.deposit) : '없음'}${p.km_year ? ' · 연 ' + (p.km_year / 10000) + '만km' : ''}`;
-// 저신용자 차로 들어온 경우(&p=low) 저신용자용 상품의 가장 긴 기간을 먼저 고름
+// 저신용상품으로 들어온 경우(&p=low) 저신용상품의 가장 긴 기간을 먼저 고름
 const lowPlan = qs.get('p') === 'low' ? plans.filter((p) => isLow(p.product)).sort((a, b) => b.term - a.term)[0] : null;
 const curPlan = () => plans.find((p) => p.id === st.planId) || lowPlan || plans.find((p) => p.is_main) || plans[0];
 function drawPlans() {
   const cp = curPlan();
-  // 상품이 둘 이상이면(일반상품 · 저신용자상품) 단추로 나눠 보여 줌
+  // 상품이 둘 이상이면(일반상품 · 저신용상품) 단추로 나눠 보여 줌
   $('#prodSeg').hidden = PRODS.length < 2;
   $('#prodSeg').innerHTML = PRODS.map((x, i) => `<button type="button" class="${x === (cp.product || '') ? 'on' : ''}" aria-pressed="${x === (cp.product || '')}" data-prod="${i}">${esc(x || '기본')}</button>`).join('');
   $$('#prodSeg button').forEach((b) => b.addEventListener('click', () => {

@@ -5,3 +5,6 @@ UPDATE long_plans SET monthly = 490000 WHERE product = '저신용자상품(무�
   AND vehicle_id IN (SELECT id FROM long_vehicles WHERE plate IN ('109허7970', '109허7971', '109허7972', '109허7993', '109허7994', '109허7995', '109허7996', '109허7997'));
 DELETE FROM long_plans WHERE product = '저신용자상품(무보증)' AND term = 60
   AND vehicle_id IN (SELECT id FROM long_vehicles WHERE plate IN ('109허7970', '109허7971', '109허7972', '109허7993', '109허7994', '109허7995', '109허7996', '109허7997'));
+-- 고객 화면 이름을 '저신용상품'으로 통일 (목록 구분과 같은 이름)
+UPDATE long_plans SET product = '저신용상품(무보증)' WHERE product = '저신용자상품(무보증)'
+  AND vehicle_id IN (SELECT id FROM long_vehicles WHERE plate IN ('109허7970', '109허7971', '109허7972', '109허7993', '109허7994', '109허7995', '109허7996', '109허7997'));
