@@ -41,8 +41,8 @@
   .l-grid { grid-template-columns: minmax(0, 1fr); }
   .lf legend { float: none; width: 100%; padding-top: 6px; }
   .lf fieldset { gap: 0 18px; }
-  .stock li { grid-template-columns: 40px minmax(0, 1fr); padding-inline: 0; }
-  .stock .s-price, .stock .btn { grid-column: 2; }
+  .stock li { grid-template-columns: minmax(0, 1fr); padding-inline: 0; }
+  .s-kind { margin-bottom: -8px; font-size: 14px; }
   .s-price { text-align: left; }
   .stock .btn { justify-self: start; }
 }
