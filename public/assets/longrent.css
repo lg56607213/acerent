@@ -9,6 +9,8 @@
 .lf legend { float: left; width: 90px; padding: 0; font-weight: 700; }
 .lf label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .lf input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); }
+.lf-n { margin-left: -4px; font-size: 14px; color: var(--gray); }
+.lf label.none { color: var(--gray); }
 .l-count { margin: 22px 0 16px; font-size: 16px; }
 .l-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 30px; }
 .l-more { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--ink); }
