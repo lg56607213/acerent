@@ -161,7 +161,7 @@ function drawPlans() {
   $('#prodSeg').innerHTML = PRODS.map((x, i) => `<button type="button" class="${x === (cp.product || '') ? 'on' : ''}" aria-pressed="${x === (cp.product || '')}" data-prod="${i}">${esc(x || '기본')}</button>`).join('');
   $$('#prodSeg button').forEach((b) => b.addEventListener('click', () => {
     const list = plans.filter((p) => (p.product || '') === PRODS[+b.dataset.prod]);
-    st.planId = (list.find((p) => p.term === curPlan().term) || list[0]).id;
+    st.planId = (list.find((p) => p.term === curPlan().term) || list.reduce((a, b) => (b.term > a.term ? b : a))).id;
     update();
   }));
   const shown = plans.filter((p) => (p.product || '') === (cp.product || '')).sort((a, b) => a.term - b.term);
