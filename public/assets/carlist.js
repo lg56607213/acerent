@@ -1,7 +1,7 @@
 import { api, $, $$, esc, won, classImage } from './common.js';
 import { quote } from './longcalc.js';
 
-// 장기렌트 차량 목록 — 신차장기렌트 · 중고장기렌트 · 영업정보(에이전트용) 공용
+// 장기렌트 차량 목록 — 장기렌트(신차 · 중고차) · 영업정보(에이전트용) 공용
 const W = (n) => won(n) + '원';
 const depText = (n) => (n ? W(n) : '없음');
 
@@ -44,21 +44,21 @@ ${rows.length
 ${kmYear ? `<span class="lc-meta small">연 ${won(kmYear)}km 기준</span>` : ''}</a>`;
 };
 
-const KINDS = [['all', '전체'], ['new', '신차'], ['used', '중고']];
+const KINDS = [['all', '전체'], ['new', '신차'], ['used', '중고차']];
 // 차급: 관리자 차량 등록의 '차종' 값을 묶음. 목록에 없는 값(화물 등)은 '전체'에서만 보임
 const SIZES = [['light', '경차', ['경차']], ['compact', '준중형차', ['준중형']], ['mid', '중형차', ['중형']], ['large', '대형', ['대형']], ['rv', 'RV', ['SUV', '승합']]];
 const sizeIdx = (v) => { const i = SIZES.findIndex((s) => s[2].includes(v.class)); return i < 0 ? SIZES.length : i; };
 const sizeOf = (v) => (SIZES[sizeIdx(v)] || [''])[0];
-const bySize = (a, b) => sizeIdx(a) - sizeIdx(b) || lowest(a) - lowest(b);
+// 차급 순서 → 신차 먼저 → 낮은 금액 순
+const bySize = (a, b) => sizeIdx(a) - sizeIdx(b) || (b.kind === 'new') - (a.kind === 'new') || lowest(a) - lowest(b);
 const total = (l) => l.reduce((s, v) => s + v.count, 0);
 const radios = (name, items, cur) => items.map(([val, label]) => `<label><input type="radio" name="${name}" value="${val}"${String(val) === String(cur) ? ' checked' : ''}>${label}${name === 'lfSize' ? '<span class="lf-n"></span>' : ''}</label>`).join('');
 
-// opts: { kind: 처음 보여 줄 구분('new' | 'used'), root }
-export function mountCarList({ kind, root }) {
-  const st = { kind, size: 'all', list: [] };
+export function mountCarList({ root }) {
+  const st = { kind: 'all', size: 'all', list: [] };
   const box = $(root);
   box.innerHTML = `<div class="lf"><fieldset><legend>구분</legend>${radios('lfKind', KINDS, st.kind)}</fieldset><fieldset><legend>차급</legend>${radios('lfSize', [['all', '전체'], ...SIZES], st.size)}</fieldset></div>
-<p class="l-count" aria-live="polite"></p><div class="l-grid"><p class="loading">차량을 불러오는 중…</p></div><div class="l-more" hidden><h2>바로 출고되는 중고차</h2><div class="l-grid"></div></div>`;
+<p class="l-count" aria-live="polite"></p><div class="l-grid"><p class="loading">차량을 불러오는 중…</p></div>`;
   const draw = () => {
     const inSize = (v, size) => size === 'all' || sizeOf(v) === size;
     const ofKind = st.list.filter((v) => st.kind === 'all' || v.kind === st.kind);
@@ -66,13 +66,9 @@ export function mountCarList({ kind, root }) {
     $$('[name=lfSize]', box).forEach((i) => { const n = total(ofKind.filter((v) => inSize(v, i.value))); i.parentElement.classList.toggle('none', !n); $('.lf-n', i.parentElement).textContent = n || ''; });
     $('.l-count', box).innerHTML = `총 <strong class="red">${total(list)}</strong>대`;
     $('.l-grid', box).innerHTML = list.length ? list.map(card).join('') : `<p class="empty" style="grid-column:1/-1">지금 바로 출고할 수 있는 ${st.kind === 'new' ? '신차' : st.kind === 'used' ? '중고차' : '차량'} 중에는 없습니다. 1644-8891로 문의하시면 찾아 드립니다.</p>`;
-    // 신차가 몇 대 없을 때는 중고차도 아래에 함께 보여 줌
-    const more = st.kind === 'new' && list.length < 3 ? st.list.filter((v) => v.kind === 'used' && inSize(v, st.size)).sort(bySize).slice(0, 3) : [];
-    $('.l-more', box).hidden = !more.length;
-    $('.l-more .l-grid', box).innerHTML = more.map(card).join('');
   };
   $$('input', box).forEach((i) => i.addEventListener('change', () => { if (i.name === 'lfKind') st.kind = i.value; else st.size = i.value; draw(); }));
-  loadCars()
+  return loadCars()
     .then((l) => { st.list = l; draw(); })
     .catch((e) => ($('.l-grid', box).innerHTML = `<p class="empty" style="grid-column:1/-1">${esc(e.message)}</p>`));
 }

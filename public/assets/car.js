@@ -27,12 +27,6 @@ const cv = v.car_value || 0;
 root.innerHTML = '';
 root.append($('#carTpl').content.cloneNode(true));
 document.title = `${v.name} ${v.kind === 'new' ? '신차' : ''}장기렌트 | 에이스렌터카`;
-if (v.kind === 'new') {
-  // 신차 즉시출고 차량: 상단 메뉴 강조 · 경로를 신차장기렌트로
-  $$('.gnb a[href="/long.html"].on').forEach((a) => { a.classList.remove('on'); a.removeAttribute('aria-current'); });
-  $$('.gnb a[href="/newcar.html"]').forEach((a) => { a.classList.add('on'); a.setAttribute('aria-current', 'page'); });
-  $$('.crumb a[href="/long.html"]').forEach((a) => { a.href = '/newcar.html'; a.textContent = '신차장기렌트'; });
-}
 const km = (n) => won(n) + 'km';
 const W = (n) => won(n) + '원';
 
@@ -395,7 +389,7 @@ $('#applyBtn').addEventListener('click', async () => {
         wishDate: f.wishDate.value, request: f.request.value, website: f.website.value, agree: true, marketing: f.marketing.checked,
       },
     });
-    trackConversion('apply'); // 네이버 광고 전환: 중고장기렌트 신청
+    trackConversion('apply'); // 네이버 광고 전환: 장기렌트 신청
     root.innerHTML = `<div style="max-width:760px;margin:0 auto;width:100%;padding:24px 0">
 <div class="done-box"><h2>렌트 신청이 접수되었습니다.</h2>
 <p style="margin:0;font-size:15px;line-height:1.8;color:#444">신청번호 <strong class="red">${esc(r.no)}</strong><br>담당자가 심사 후 1영업일 안에 연락드립니다.</p></div>
@@ -406,7 +400,7 @@ $('#applyBtn').addEventListener('click', async () => {
 <tr><th scope="row">선납금</th><td>${W(r.prepayAmt)}</td></tr>
 <tr><th scope="row">월 대여료</th><td style="font-weight:700;color:var(--red)">${r.monthly ? W(r.monthly) + ' (부가세 포함)' : '상담'}</td></tr>
 </tbody></table>
-<div style="display:flex;justify-content:center;gap:10px;margin-top:22px"><a class="btn btn-lg" href="${v.kind === 'new' ? '/newcar.html' : '/long.html'}">다른 차량 보기</a><a class="btn btn-black btn-lg" href="/">메인으로</a></div></div>`;
+<div style="display:flex;justify-content:center;gap:10px;margin-top:22px"><a class="btn btn-lg" href="/long.html">다른 차량 보기</a><a class="btn btn-black btn-lg" href="/">메인으로</a></div></div>`;
     scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
     err.textContent = e.message;
